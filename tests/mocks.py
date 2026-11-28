@@ -6,6 +6,8 @@ but return deterministic/simulated responses. No external dependencies needed.
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
+
 from core.models import Fact, MemoryItem, MemoryItemBudget
 
 
@@ -532,6 +534,7 @@ class MockStorage:
             "workspace_id": workspace_id,
             "topic_id": topic_id,
             "request_id": request_id,
+            "created_at": datetime.now(UTC),
         }
         self.messages.append(msg)
         return msg["id"]
@@ -566,6 +569,14 @@ class MockStorage:
             if m["role"] == "user" and m["request_id"] is not None
             and (workspace_id is None or m["workspace_id"] == workspace_id)
         )
+
+    def count_turns_by_day(self, start: date, end: date) -> dict[date, int]:
+        counts: dict[date, int] = {}
+        for message in self.messages:
+            day = message["created_at"].date()
+            if message["role"] == "user" and message["request_id"] is not None and start <= day < end:
+                counts[day] = counts.get(day, 0) + 1
+        return counts
 
     def get_stale_active_topics(self, cutoff, workspace_id: str | None = None) -> list[dict]:
         # Staleness itself is exercised against the real SqliteStore

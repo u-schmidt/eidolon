@@ -72,6 +72,7 @@ def create_dashboard_router(
 
     @router.get("/", response_class=HTMLResponse, name="dashboard_index")
     def landing(request: Request) -> HTMLResponse:
+        now = datetime.now(UTC)
         recent = turn_reader.recent_turns(limit=5)
         counts = browse_reader.overview_counts()
         # Fixed 24h window rather than a selector — this card is a "look
@@ -79,11 +80,13 @@ def create_dashboard_router(
         # another window-scoped insight view. total_topic_detection_calls
         # fires on every turn, so ==0 means "no debug data this window",
         # not "zero errors" — same signal prompt_quality.html itself uses.
-        quality = prompt_quality_reader.summary(datetime.now(UTC) - timedelta(hours=24))
+        quality = prompt_quality_reader.summary(now - timedelta(hours=24))
         return _templates.TemplateResponse(
             request, "index.html",
             {
                 "recent_turns": recent, "counts": counts,
+                "turn_activity": browse_reader.turn_activity(now.date()),
+                "recent_recalls": turn_reader.recent_recalls(recent),
                 "fallback_continue_count": quality.continue_fallback.fallback_continue,
                 "has_quality_debug_data": quality.total_topic_detection_calls > 0,
             },

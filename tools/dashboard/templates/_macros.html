@@ -40,6 +40,14 @@
 </div>
 {% endmacro %}
 
+{% macro table_timestamp(timestamp) %}
+  {% if timestamp %}
+    <span class="timeago" title="{{ timestamp }}">{{ (timestamp|string)[:10] }}</span>
+  {% else %}
+    <span class="muted">&mdash;</span>
+  {% endif %}
+{% endmacro %}
+
 {# Inline SVG bar chart — one bar per value, auto-scaled.
    items: list of (label, value) tuples. width/height in px. #}
 {% macro bar_chart(items, width=200, height=40) %}

@@ -57,9 +57,10 @@ with the current page highlighted.
 
 ### Overview & Turns (`/dashboard/`, `/dashboard/turns`)
 
-Landing page — at-a-glance counts (turns/topics/facts/memory items/
-clusters, always-on) plus recent-turn cards — and a filterable (by
-`workspace_id`) list of recent turns, the entry point into turn detail.
+The landing page shows storage totals, daily counts for the last seven UTC
+dates, and recent turns. Recent recalls preview one associative result
+per displayed turn with a matching debug trace. The Turns page lists
+recent turns and can filter by workspace.
 
 ### Turn Detail (`/dashboard/turns/{request_id}`)
 
@@ -74,7 +75,9 @@ full detail for the selected step on the right.
 - **Skeleton** (always available): real message text and topic linkage,
   plus which steps ran with their timing/success.
 - **Rich** (debug-gated): the full trace payload per step, shown instead
-  of the skeleton whenever it exists for that turn.
+  of the skeleton whenever it exists for that turn. The selected context
+  appears alongside the conversation, including its recorded timestamps
+  and links to available cluster detail pages.
 
 ### Browse pages — all always-on
 

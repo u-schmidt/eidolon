@@ -82,6 +82,25 @@ class PostgresTraceReader:
             for r in rows
         ]
 
+    def events_for_requests(self, request_ids: list[str]) -> dict[str, list[dict]]:
+        if not request_ids:
+            return {}
+        rows = self._conn.execute(
+            "SELECT request_id, event_type, payload, duration_ms, session_id, created_at "
+            "FROM trace_events WHERE request_id = ANY(%s) ORDER BY id",
+            (list(request_ids),),
+        ).fetchall()
+        grouped: dict[str, list[dict]] = {}
+        for r in rows:
+            grouped.setdefault(r[0], []).append({
+                "event_type": r[1],
+                "payload": r[2],
+                "duration_ms": r[3],
+                "session_id": r[4],
+                "created_at": r[5],
+            })
+        return grouped
+
     def events_of_type_since(self, event_type: str, since: datetime) -> list[dict]:
         rows = self._conn.execute(
             "SELECT payload, duration_ms, session_id, request_id, created_at "

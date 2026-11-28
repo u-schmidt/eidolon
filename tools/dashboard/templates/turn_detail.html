@@ -11,7 +11,7 @@
   </div>
 {% endblock %}
 {% block content %}
-  <p><a href="{{ url_for('dashboard_turns_list') }}">&larr; back to turns</a></p>
+  <h1>Turn Inspector</h1>
 
   <div class="detail-header">
     <div class="card">
@@ -19,7 +19,9 @@
         <div class="field"><span class="label">Request</span>{{ detail.header.request_id }}</div>
         <div class="field"><span class="label">Workspace</span>{{ detail.header.workspace_id or "—" }}</div>
         <div class="field"><span class="label">Session</span>{{ detail.header.session_id or "—" }}</div>
-        <div class="field"><span class="label">When</span><span class="timeago" title="{{ detail.header.created_at }}">{{ detail.header.created_at }}</span></div>
+        {% if detail.header.created_at %}
+          <div class="field"><span class="label">When</span><span class="timeago" title="{{ detail.header.created_at }}">{{ detail.header.created_at }}</span></div>
+        {% endif %}
       </div>
       {% if detail.header.topic %}
       <div class="field">
@@ -30,18 +32,24 @@
       {% endif %}
     </div>
 
-    {% if detail.header.user_message %}
-    <div class="card">
-      <div class="field"><span class="label">User</span></div>
-      {{ detail.header.user_message }}
+    <div class="turn-context-grid">
+      <section class="overview-panel" aria-labelledby="conversation-heading">
+        <header class="panel-heading"><h2 id="conversation-heading">Conversation</h2></header>
+        {% if detail.header.user_message %}
+          <div class="context-group">
+            <div class="context-meta">User</div>
+            <div class="turn-text">{{ detail.header.user_message }}</div>
+          </div>
+        {% endif %}
+        {% if detail.header.ai_response %}
+          <div class="context-group">
+            <div class="context-meta">Assistant</div>
+            <div class="turn-text">{{ detail.header.ai_response }}</div>
+          </div>
+        {% endif %}
+      </section>
+      {% include "_selected_context.html" %}
     </div>
-    {% endif %}
-    {% if detail.header.ai_response %}
-    <div class="card">
-      <div class="field"><span class="label">AI</span></div>
-      {{ detail.header.ai_response }}
-    </div>
-    {% endif %}
   </div>
 
   {% if detail.rich_available %}
@@ -112,6 +120,11 @@
               <div class="field"><span class="label">{{ step.display_label }}</span><span class="muted"> — <code>{{ step.event_type }}</code></span></div>
               {% if step.event_type == "retrieval_scoring_summary" %}
                 {% include "_retrieval_scoring_summary.html" %}
+              {% elif step.event_type == "context_retrieval" %}
+                <details>
+                  <summary>Raw trace</summary>
+                  <pre>{{ step.payload | tojson(indent=2) }}</pre>
+                </details>
               {% else %}
                 <pre>{{ step.payload | tojson(indent=2) }}</pre>
               {% endif %}

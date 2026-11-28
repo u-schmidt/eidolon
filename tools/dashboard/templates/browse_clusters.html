@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination with context %}
+{% from "_macros.html" import pagination, table_timestamp with context %}
 {% block title %}Eidolon — Clusters{% endblock %}
 {% block breadcrumbs %}
   <div class="breadcrumbs">
@@ -22,23 +22,32 @@
   {% if not page.items %}
     <p class="muted">No clusters found{% if workspace_id %} matching this filter{% endif %}.</p>
   {% else %}
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Label</th><th>Workspace</th><th>Summary</th><th>Topics</th><th>Created</th></tr>
-      </thead>
-      <tbody>
-        {% for c in page.items %}
-        <tr>
-          <td class="muted"><a href="{{ url_for('dashboard_cluster_detail', cluster_id=c.id) }}">#{{ c.id }}</a></td>
-          <td><a href="{{ url_for('dashboard_cluster_detail', cluster_id=c.id) }}">{{ c.label or "—" }}</a></td>
-          <td class="muted">{{ c.workspace_id }}</td>
-          <td>{{ c.summary_preview or "—" }}</td>
-          <td>{{ c.topic_count }}</td>
-          <td><span class="timeago" title="{{ c.created_at }}">{{ c.created_at }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll" role="region" aria-label="Clusters" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th class="table-compact">ID</th>
+            <th class="table-label">Label</th>
+            <th class="table-workspace">Workspace</th>
+            <th class="table-prose">Summary</th>
+            <th class="table-compact">Topics</th>
+            <th class="table-compact">Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in page.items %}
+          <tr>
+            <td class="muted table-compact"><a href="{{ url_for('dashboard_cluster_detail', cluster_id=c.id) }}">#{{ c.id }}</a></td>
+            <td><a href="{{ url_for('dashboard_cluster_detail', cluster_id=c.id) }}">{{ c.label or "—" }}</a></td>
+            <td class="muted">{{ c.workspace_id }}</td>
+            <td>{{ c.summary_preview or "—" }}</td>
+            <td class="table-compact">{{ c.topic_count }}</td>
+            <td class="table-compact">{{ table_timestamp(c.created_at) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {{ pagination('dashboard_clusters', page, {'workspace_id': workspace_id}) }}
   {% endif %}
   </div>

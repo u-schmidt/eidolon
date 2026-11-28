@@ -2,22 +2,39 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Eidolon — Turn Detail{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('dashboard-static', path='eidolon-logo-light.svg') }}">
+  <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="{{ url_for('dashboard-static', path='eidolon-logo-dark.svg') }}">
   <script src="{{ url_for('dashboard-static', path='htmx.min.js') }}"></script>
   <script>
+    var relativeTime = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: 'auto', style: 'short' });
+
+    // Stored timestamps come in as "YYYY-MM-DD HH:MM:SS[.ffffff][+HH:MM]".
+    // Zone-less ones (SQLite's CURRENT_TIMESTAMP) are UTC, but new Date()
+    // would read them as local time, so normalize to strict ISO-8601 first.
+    var timestampPattern = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$/;
+    function parseTimestamp(text) {
+      var match = timestampPattern.exec(text.trim());
+      if (!match) return new Date(text);
+      var fraction = match[3] ? '.' + (match[3] + '00').slice(0, 3) : '';
+      var zone = match[4] || 'Z';
+      if (/^[+-]\d{4}$/.test(zone)) zone = zone.slice(0, 3) + ':' + zone.slice(3);
+      return new Date(match[1] + 'T' + match[2] + fraction + zone);
+    }
+
     function applyTimeago() {
       document.querySelectorAll('.timeago').forEach(function (el) {
         var ts = el.getAttribute('title') || el.textContent;
-        var date = new Date(ts);
+        var date = parseTimestamp(ts);
         if (isNaN(date.getTime())) return;
-        var diff = Date.now() - date.getTime();
-        var rel;
-        if (diff < 60000) rel = 'gerade eben';
-        else if (diff < 3600000) rel = 'vor ' + Math.round(diff / 60000) + ' min';
-        else if (diff < 86400000) rel = 'vor ' + Math.round(diff / 3600000) + 'h';
-        else if (diff < 604800000) rel = 'vor ' + Math.round(diff / 86400000) + ' Tagen';
-        else rel = 'vor ' + Math.round(diff / 604800000) + ' Wochen';
-        el.textContent = rel;
+        // Clamp small clock skew between server and browser to "now".
+        var diff = Math.max(0, Date.now() - date.getTime());
+        if (diff < 60000) el.textContent = relativeTime.format(0, 'second');
+        else if (diff < 3600000) el.textContent = relativeTime.format(-Math.floor(diff / 60000), 'minute');
+        else if (diff < 86400000) el.textContent = relativeTime.format(-Math.floor(diff / 3600000), 'hour');
+        else if (diff < 604800000) el.textContent = relativeTime.format(-Math.floor(diff / 86400000), 'day');
+        else el.textContent = relativeTime.format(-Math.floor(diff / 604800000), 'week');
       });
     }
     document.addEventListener('DOMContentLoaded', applyTimeago);
@@ -34,36 +51,59 @@
   <style>
     :root {
       color-scheme: light dark;
-      --bg: #ffffff; --fg: #1a1a1a; --muted: #6b7280; --border: #e5e7eb;
-      --card: #f9fafb; --accent: #2563eb; --ok: #16a34a; --err: #dc2626;
-      /* Second categorical hue — prefetch (--accent) vs sync (--accent2) in
-         the turn-detail timing waterfall. Validated as a colorblind-safe
-         pair against both this file's light and dark surfaces (dataviz
-         skill's validate_palette.js — CVD/normal-vision ΔE and contrast all
-         pass); same "one hex for both themes" simplification --accent/--ok/
-         --err below already use, not a new pattern. */
-      --accent2: #d97706;
+      --bg: #f1f4f8; --surface: #fff; --fg: #182638; --muted: #536479;
+      --border: #dce4ed; --card: #f8fafc; --accent: #2359ad;
+      --accent-bg: #e9f0fc; --button: #2359ad;
+      --ok: #167448; --err: #b42335; --accent2: #b45309;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #14161a; --fg: #e5e7eb; --muted: #9ca3af; --border: #2a2d34; --card: #1c1f26; }
+      :root {
+        --bg: #141a24; --surface: #1b2432; --fg: #e7eef7; --muted: #a5b4c8;
+        --border: #344256; --card: #202b3b; --accent: #9fc3ff;
+        --accent-bg: #293f60; --button: #2359ad;
+        --ok: #75d9a3; --err: #ff9da7; --accent2: #f4b36c;
+      }
     }
     * { box-sizing: border-box; }
     body {
-      background: var(--bg); color: var(--fg); margin: 0; padding: 1.5rem;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.6;
+      background: var(--bg); color: var(--fg); margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.55;
     }
+    .dashboard-shell {
+      display: grid; grid-template-columns: 190px minmax(0, 1fr);
+      gap: clamp(1.5rem, 3vw, 3rem);
+      max-width: 1320px; min-height: 100vh;
+      margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2.5rem);
+    }
+    .dashboard-main {
+      min-width: 0; padding: clamp(1.75rem, 4vw, 3.5rem) 0 3rem;
+      overflow-wrap: anywhere;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     h1, h2, h3 { font-weight: 600; margin: 0 0 0.5rem; }
-    h1 { font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 1rem; }
+    h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); letter-spacing: -0.04em; line-height: 1.15; margin-bottom: 1.25rem; }
     h2 { font-size: 1.05rem; margin-top: 1.5rem; }
     .muted { color: var(--muted); }
-    table { border-collapse: collapse; width: 100%; }
+    table { border-collapse: collapse; width: 100%; background: var(--surface); }
     th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { color: var(--muted); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; }
     tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
     tbody tr:nth-child(even) { background: color-mix(in srgb, var(--border) 30%, transparent); }
     tbody tr:nth-child(even):hover { background: color-mix(in srgb, var(--accent) 4%, var(--card)); }
+    .table-scroll { overflow-x: auto; }
+    .table-scroll:focus-visible { outline-offset: -2px; }
+    .table-scroll > table { display: table; overflow-wrap: anywhere; }
+    .table-scroll th { overflow-wrap: normal; }
+    .table-prose { width: 100%; min-width: 15rem; }
+    .table-key { min-width: 9rem; }
+    .table-label { min-width: 10rem; }
+    .table-workspace { min-width: 8rem; }
+    .table-category { min-width: 6rem; }
+    .table-peer { min-width: 6rem; }
+    .table-attribution { min-width: 8rem; }
+    .table-compact { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 8px;
       padding: 0.9rem 1rem; margin-bottom: 0.75rem;
@@ -95,75 +135,104 @@
       background: var(--card); color: var(--fg); border: 1px solid var(--border);
       border-radius: 6px; padding: 0.35rem 0.6rem;
     }
-    input[type=text]:focus, select:focus { outline: none; border-color: var(--accent); }
     button {
-      background: var(--accent); color: white; border: none; border-radius: 6px;
+      background: var(--button); color: white; border: none; border-radius: 6px;
       padding: 0.35rem 0.8rem; cursor: pointer;
     }
     button:hover { filter: brightness(1.15); }
-    nav.top-nav {
-      position: sticky; top: 0; z-index: 10;
-      background: var(--bg);
-      display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem;
-      padding: 0.75rem 0; border-bottom: 1px solid var(--border);
+    .dashboard-nav {
+      align-self: start; position: sticky; top: 0;
+      max-height: 100vh; overflow-y: auto;
+      padding: 2rem 1rem 1.5rem 0; min-height: 100vh;
+      border-right: 1px solid var(--border);
     }
-    nav.top-nav .nav-group { display: flex; gap: 1.25rem; align-items: baseline; flex-wrap: wrap; }
-    nav.top-nav .nav-group-label {
-      color: var(--muted); font-size: 0.75rem; text-transform: uppercase; margin-right: 0.15rem;
+    .nav-brand {
+      display: flex; align-items: center; gap: 0.55rem; width: fit-content;
+      margin: 0 0 2rem 0.4rem;
+      color: var(--fg); font-size: 1.35rem; font-weight: 750; letter-spacing: -0.04em;
     }
-    nav.top-nav a.nav-link { color: var(--fg); font-weight: 500; }
-    nav.top-nav a.nav-link:hover { color: var(--accent); }
-    nav.top-nav a.nav-link.active { color: var(--accent); }
+    .nav-brand img { display: block; }
+    .nav-brand:hover { text-decoration: none; color: var(--accent); }
+    .nav-group { display: grid; gap: 0.15rem; margin-bottom: 1.35rem; }
+    .nav-group-label {
+      padding: 0 0.65rem 0.25rem; color: var(--muted);
+      font-size: 0.72rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .nav-link {
+      display: block; padding: 0.4rem 0.65rem; border-radius: 6px;
+      color: var(--fg); font-weight: 500; line-height: 1.35;
+    }
+    .nav-link:hover, .nav-link.active {
+      color: var(--accent); background: var(--accent-bg); text-decoration: none;
+    }
+    .nav-link.active { font-weight: 700; }
 
     .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 1.25rem;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem; margin-bottom: 1.5rem;
     }
     .stat-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
-      padding: 0.9rem 1rem; text-align: center;
-      display: flex; flex-direction: column; gap: 0.15rem;
+      display: flex; flex-direction: column; gap: 0.2rem;
+      padding: 1rem 1.1rem; color: var(--fg);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
     }
-    .stat-card:hover { border-color: var(--accent); }
-    .stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
-    .stat-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
-    .stat-detail { font-size: 0.7rem; color: var(--muted); }
+    .stat-card:hover { border-color: var(--accent); text-decoration: none; }
+    .stat-value { font-size: 1.7rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .stat-label { color: var(--muted); font-weight: 600; }
+    .stat-detail { font-size: 0.8rem; color: var(--muted); }
 
-    /* turn cards for recent activity */
-    .turn-card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 0.75rem;
+    .overview-grid {
+      display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+      align-items: start; gap: 1rem;
     }
-    a.turn-card {
-      display: flex; flex-direction: column; gap: 0.4rem;
-      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
-      padding: 0.7rem 0.9rem; color: var(--fg); text-decoration: none;
-      border-left: 3px solid transparent;
-      transition: border-color 0.15s, box-shadow 0.15s;
+    .overview-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
     }
-    a.turn-card:hover {
-      border-color: var(--accent);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    .panel-heading {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 0.5rem 1rem; flex-wrap: wrap; padding: 1rem 1.1rem;
     }
-    .turn-card-header {
-      display: flex; justify-content: space-between; align-items: baseline;
-      font-size: 0.8rem;
+    .panel-heading h2 { margin: 0; font-size: 1.1rem; }
+    .panel-heading > a { font-size: 0.85rem; font-weight: 600; }
+    .overview-panel > p { margin: 0 1.1rem 1rem; }
+    .overview-stack { display: grid; gap: 1rem; min-width: 0; }
+    .turn-activity-chart {
+      display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem;
+      list-style: none; margin: 0; padding: 0 1.1rem 1rem;
+      text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;
     }
-    .turn-card-workspace { font-weight: 600; }
-    .turn-card-time { color: var(--muted); }
-    .turn-card-message {
-      font-size: 0.85rem; line-height: 1.4;
+    .turn-activity-chart li { display: grid; gap: 0.3rem; }
+    .turn-activity-value { font-weight: 650; }
+    .turn-activity-track {
+      position: relative; display: block; height: 4rem; border-bottom: 1px solid var(--border);
+      background: var(--card); border-radius: 5px 5px 0 0;
+    }
+    .turn-activity-bar {
+      position: absolute; bottom: 0; left: 20%; width: 60%; height: var(--bar-height);
+      border-radius: 4px 4px 0 0; background: var(--accent);
+    }
+    .turn-activity-chart time { color: var(--muted); }
+    .overview-list { list-style: none; margin: 0; padding: 0; }
+    .overview-list li { border-top: 1px solid var(--border); }
+    .overview-list a {
+      display: grid; gap: 0.25rem; padding: 0.8rem 1.1rem; color: var(--fg);
+    }
+    .overview-list a:hover { background: var(--accent-bg); text-decoration: none; }
+    .overview-list li:last-child a { border-radius: 0 0 9px 9px; }
+    .activity-meta {
+      display: flex; justify-content: space-between; gap: 0.25rem 1rem;
+      flex-wrap: wrap; color: var(--muted); font-size: 0.8rem;
+    }
+    .activity-preview {
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      font-weight: 550;
     }
-    .turn-card-footer {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 0.75rem;
+    .overview-list a.overview-metric {
+      grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.5rem;
     }
-    .turn-card-arrow { color: var(--accent); font-size: 1rem; }
+    .overview-metric strong { font-variant-numeric: tabular-nums; }
+    .overview-metric .stat-detail { grid-column: 1 / -1; }
+    .metric-error { color: var(--err); }
 
     /* breadcrumbs */
     .breadcrumbs {
@@ -174,14 +243,14 @@
     .breadcrumbs .sep { margin: 0 0.3rem; }
 
     /* inline SVG sparklines */
-    .sparkline { display: inline-block; vertical-align: middle; }
+    .sparkline { display: inline-block; vertical-align: middle; max-width: 100%; height: auto; }
     .sparkline-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 8px;
       padding: 0.6rem 0.8rem; margin-bottom: 0.75rem;
     }
     .sparkline-card h3 { font-size: 0.85rem; margin: 0 0 0.4rem; }
     .sparkline-card .sparkline { display: block; margin: 0 auto; }
-    .waterfall { display: block; }
+    .waterfall { display: block; max-width: 100%; height: auto; }
     .legend-swatch {
       display: inline-block; width: 10px; height: 10px; border-radius: 3px;
       vertical-align: middle; margin-right: 0.3rem;
@@ -191,21 +260,23 @@
     .htmx-request .stat-grid,
     .htmx-request table { opacity: 0.6; transition: opacity 0.2s; }
 
-    .detail-header {
-      /* Not sticky: nav.top-nav is sticky at the same top:0/z-index
-         stack context now, and a second sticky element right below it
-         would overlap/hide behind the nav once both are pinned. */
-      background: var(--bg); padding-top: 0.25rem; margin-bottom: 1rem;
+    .detail-header { padding-top: 0.25rem; margin-bottom: 1rem; }
+    .turn-context-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem; align-items: start;
     }
+    .turn-context-grid > section { min-width: 0; }
+    .turn-text { white-space: pre-wrap; }
+    .context-group { padding: 0.75rem 1.1rem; border-top: 1px solid var(--border); }
+    .context-group summary { cursor: pointer; font-weight: 650; }
+    .context-group ul { display: grid; gap: 0.8rem; list-style: none; margin: 0.7rem 0 0; padding: 0; }
+    .context-entry { padding-left: 0.75rem; border-left: 2px solid var(--border); }
+    .context-entry p { margin: 0.2rem 0 0; }
+    .context-meta { color: var(--muted); font-size: 0.8rem; }
     .master-detail { display: flex; gap: 1rem; align-items: flex-start; }
     .step-list {
-      flex: 0 0 320px; display: flex; flex-direction: column; gap: 0.4rem;
-      /* Bounded + independently scrollable, not position: sticky (see
-         .detail-header's comment above for why a second sticky element
-         here would conflict with nav.top-nav) — this way the whole list
-         is always reachable without ever scrolling the page, so picking
-         a step near the bottom never leaves its detail off-screen above
-         the current scroll position. */
+      flex: 0 0 clamp(185px, 30%, 280px);
+      display: flex; flex-direction: column; gap: 0.4rem;
       max-height: 70vh; overflow-y: auto; padding-right: 0.2rem;
     }
     .step-list-item {
@@ -218,32 +289,71 @@
     .step-detail-panel { flex: 1; min-width: 0; }
     .step-detail { display: none; }
     .step-detail.active { display: block; }
+
+    @media (max-width: 960px) {
+      .overview-grid { grid-template-columns: minmax(0, 1fr); }
+      .overview-side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .overview-side > section:first-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      .dashboard-shell { display: block; }
+      .dashboard-nav {
+        position: static; min-height: 0; max-height: none;
+        padding: 1rem 0 0.6rem; border-right: 0; border-bottom: 1px solid var(--border);
+      }
+      .nav-brand { margin-bottom: 0.65rem; }
+      .nav-group { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 0.4rem; }
+      .nav-group-label { flex-basis: 100%; padding-bottom: 0; }
+      .dashboard-main { padding-top: 1.5rem; }
+      .turn-context-grid { grid-template-columns: minmax(0, 1fr); }
+      table { display: block; overflow-x: auto; overflow-wrap: normal; }
+      .master-detail { display: block; }
+      .step-list { max-height: 15rem; margin-bottom: 1rem; }
+    }
+    @media (max-width: 520px) {
+      .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .overview-side { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 <body>
   {% set current_route = request.scope.get('route').name if request.scope.get('route') else '' %}
-  <nav class="top-nav">
-    <strong>Eidolon Dashboard</strong>
-    <div class="nav-group">
-      <span class="nav-group-label">Browse</span>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_index' }}" href="{{ url_for('dashboard_index') }}">Overview</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_turns_list' }}" href="{{ url_for('dashboard_turns_list') }}">Turns</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_topics' }}" href="{{ url_for('dashboard_topics') }}">Topics</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_facts' }}" href="{{ url_for('dashboard_facts') }}">Facts</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_memory_items' }}" href="{{ url_for('dashboard_memory_items') }}">Memory Items</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_clusters' }}" href="{{ url_for('dashboard_clusters') }}">Clusters</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_entity_profiles' }}" href="{{ url_for('dashboard_entity_profiles') }}">Entity Profiles</a>
-    </div>
-    <div class="nav-group">
-      <span class="nav-group-label">Insights</span>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_performance' }}" href="{{ url_for('dashboard_performance') }}">Performance</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_retrieval_quality' }}" href="{{ url_for('dashboard_retrieval_quality') }}">Retrieval Quality</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_prompt_quality' }}" href="{{ url_for('dashboard_prompt_quality') }}">Prompt Quality</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_topic_lifecycle' }}" href="{{ url_for('dashboard_topic_lifecycle') }}">Topic Lifecycle</a>
-      <a class="nav-link{{ ' active' if current_route == 'dashboard_cluster_dynamics' }}" href="{{ url_for('dashboard_cluster_dynamics') }}">Cluster Dynamics</a>
-    </div>
-  </nav>
-  {% block breadcrumbs %}{% endblock %}
-  {% block content %}{% endblock %}
+  {% macro nav_link(route, label, detail_route=none) %}
+    {% set selected = current_route == route or (detail_route and current_route == detail_route) %}
+    <a class="nav-link{{ ' active' if selected }}" href="{{ url_for(route) }}"{% if selected %} aria-current="{{ 'page' if current_route == route else 'location' }}"{% endif %}>{{ label }}</a>
+  {% endmacro %}
+  <div class="dashboard-shell">
+    <nav class="dashboard-nav" aria-label="Dashboard">
+      <a class="nav-brand" href="{{ url_for('dashboard_index') }}">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="{{ url_for('dashboard-static', path='eidolon-logo-dark.svg') }}">
+          <img src="{{ url_for('dashboard-static', path='eidolon-logo-light.svg') }}" alt="" width="36" height="36">
+        </picture>
+        Eidolon
+      </a>
+      <div class="nav-group">
+        <span class="nav-group-label">Browse</span>
+        {{ nav_link('dashboard_index', 'Overview') }}
+        {{ nav_link('dashboard_turns_list', 'Turns', 'dashboard_turn_detail') }}
+        {{ nav_link('dashboard_topics', 'Topics') }}
+        {{ nav_link('dashboard_facts', 'Facts') }}
+        {{ nav_link('dashboard_memory_items', 'Memory Items') }}
+        {{ nav_link('dashboard_clusters', 'Clusters', 'dashboard_cluster_detail') }}
+        {{ nav_link('dashboard_entity_profiles', 'Entity Profiles', 'dashboard_entity_profile_detail') }}
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-label">Insights</span>
+        {{ nav_link('dashboard_performance', 'Performance') }}
+        {{ nav_link('dashboard_retrieval_quality', 'Retrieval Quality') }}
+        {{ nav_link('dashboard_prompt_quality', 'Prompt Quality') }}
+        {{ nav_link('dashboard_topic_lifecycle', 'Topic Lifecycle') }}
+        {{ nav_link('dashboard_cluster_dynamics', 'Cluster Dynamics') }}
+      </div>
+    </nav>
+    <main class="dashboard-main">
+      {% block breadcrumbs %}{% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </body>
 </html>

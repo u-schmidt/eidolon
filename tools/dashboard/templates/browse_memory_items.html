@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination with context %}
+{% from "_macros.html" import pagination, table_timestamp with context %}
 {% block title %}Eidolon — Memory Items{% endblock %}
 {% block breadcrumbs %}
   <div class="breadcrumbs">
@@ -30,25 +30,36 @@
   {% if not page.items %}
     <p class="muted">No memory items found{% if item_type or topic_id or q %} matching this filter{% endif %}.</p>
   {% else %}
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Type</th><th>Content</th><th>Source</th><th>Subject</th><th>Attribution</th><th>Topic</th><th>Created</th></tr>
-      </thead>
-      <tbody>
-        {% for i in page.items %}
-        <tr>
-          <td class="muted">#{{ i.id }}</td>
-          <td><span class="badge neutral">{{ i.item_type }}</span></td>
-          <td>{{ i.content }}</td>
-          <td class="muted">{{ i.source_peer }}</td>
-          <td class="muted">{{ i.subject_peer }}</td>
-          <td class="muted">{{ i.attribution_type }}</td>
-          <td class="muted">{{ i.topic_id if i.topic_id is not none else "—" }}</td>
-          <td><span class="timeago" title="{{ i.timestamp }}">{{ i.timestamp }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll" role="region" aria-label="Memory items" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th class="table-compact">ID</th>
+            <th class="table-compact">Type</th>
+            <th class="table-prose">Content</th>
+            <th class="table-peer">Source</th>
+            <th class="table-peer">Subject</th>
+            <th class="table-attribution">Attribution</th>
+            <th class="table-compact">Topic</th>
+            <th class="table-compact">Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for i in page.items %}
+          <tr>
+            <td class="muted table-compact">#{{ i.id }}</td>
+            <td class="table-compact"><span class="badge neutral">{{ i.item_type }}</span></td>
+            <td>{{ i.content }}</td>
+            <td class="muted">{{ i.source_peer }}</td>
+            <td class="muted">{{ i.subject_peer }}</td>
+            <td class="muted">{{ i.attribution_type }}</td>
+            <td class="muted table-compact">{{ i.topic_id if i.topic_id is not none else "—" }}</td>
+            <td class="table-compact">{{ table_timestamp(i.timestamp) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {{ pagination('dashboard_memory_items', page, {'item_type': item_type, 'topic_id': topic_id, 'q': q}) }}
   {% endif %}
   </div>

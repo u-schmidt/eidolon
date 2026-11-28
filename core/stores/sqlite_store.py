@@ -14,7 +14,7 @@ import json
 import logging
 import sqlite3
 import struct
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from core.interfaces import Tracer
@@ -1531,3 +1531,12 @@ class SqliteStore:
                 "SELECT COUNT(*) FROM messages WHERE role = 'user' AND request_id IS NOT NULL",
             ).fetchone()
         return row[0]
+
+    def count_turns_by_day(self, start: date, end: date) -> dict[date, int]:
+        rows = self._conn.execute(
+            "SELECT date(created_at), COUNT(*) FROM messages "
+            "WHERE role = 'user' AND request_id IS NOT NULL AND created_at >= ? AND created_at < ? "
+            "GROUP BY date(created_at)",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        return {date.fromisoformat(day): count for day, count in rows if day is not None}

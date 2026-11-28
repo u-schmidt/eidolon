@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import table_timestamp %}
 {% block title %}Eidolon — Cluster #{{ detail.id }}{% endblock %}
 {% block breadcrumbs %}
   <div class="breadcrumbs">
@@ -44,33 +45,42 @@
     </div>
   </div>
 
-  <h2>Member topics</h2>
+  <h2 id="member-topics-heading">Member topics</h2>
   <p class="muted">Every topic consolidated into this cluster, newest first.</p>
   {% if not detail.topics %}
     <p class="muted">No member topics found.</p>
   {% else %}
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Label</th><th>Status</th><th>Summary</th><th>Created</th><th>Closed</th></tr>
-      </thead>
-      <tbody>
-        {% for t in detail.topics %}
-        <tr>
-          <td class="muted">#{{ t.id }}</td>
-          <td>{{ t.label or "—" }}</td>
-          <td>
-            {% if t.status == 'closed' %}
-              <span class="badge neutral">closed</span>
-            {% else %}
-              <span class="badge ok">active</span>
-            {% endif %}
-          </td>
-          <td>{{ t.summary_preview or "—" }}</td>
-          <td><span class="timeago" title="{{ t.created_at }}">{{ t.created_at }}</span></td>
-          <td><span class="timeago" title="{{ t.closed_at }}">{{ t.closed_at or "—" }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll" role="region" aria-labelledby="member-topics-heading" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th class="table-compact">ID</th>
+            <th class="table-label">Label</th>
+            <th class="table-compact">Status</th>
+            <th class="table-prose">Summary</th>
+            <th class="table-compact">Created</th>
+            <th class="table-compact">Closed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in detail.topics %}
+          <tr>
+            <td class="muted table-compact">#{{ t.id }}</td>
+            <td>{{ t.label or "—" }}</td>
+            <td class="table-compact">
+              {% if t.status == 'closed' %}
+                <span class="badge neutral">closed</span>
+              {% else %}
+                <span class="badge ok">active</span>
+              {% endif %}
+            </td>
+            <td>{{ t.summary_preview or "—" }}</td>
+            <td class="table-compact">{{ table_timestamp(t.created_at) }}</td>
+            <td class="table-compact">{{ table_timestamp(t.closed_at) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% endif %}
 {% endblock %}

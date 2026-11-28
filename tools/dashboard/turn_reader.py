@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 
 from core.interfaces import MetricsReader, StorageProvider, TraceReader
 from tools.dashboard.phases import classify as _classify_phase
+from tools.dashboard.recent_recall import RecentRecall
 
 _PREVIEW_MAX_CHARS = 80
 
@@ -189,6 +190,7 @@ class TurnDetail:
     # though it's real Eidolon compute time. None unless llm_gap_ms is
     # (same availability as that field).
     user_wait_ms: float | None = None
+    retrieved_context: dict | None = None
 
 
 class TurnReader:
@@ -226,6 +228,37 @@ class TurnReader:
             for row in self._storage.get_recent_turns(limit, workspace_id=workspace_id)
         ]
 
+    def recent_recalls(self, turns: list[TurnListItem]) -> list[RecentRecall]:
+        """Show one associative result from each supplied turn that recorded one."""
+        recalls: list[RecentRecall] = []
+        events_by_request = self._trace_reader.events_for_requests([turn.request_id for turn in turns])
+        for turn in turns:
+            context_event = self._context_event(events_by_request.get(turn.request_id, []))
+            if context_event is None:
+                continue
+            payload = context_event["payload"]
+            candidates = (
+                ("Cluster", payload.get("cluster_summaries") or [], "label", "summary"),
+                ("Related topic", payload.get("related_topics") or [], "label", "summary"),
+                ("Memory item", payload.get("memory_items") or [], "content", "content"),
+            )
+            for kind, items, primary, fallback in candidates:
+                preview = next(
+                    (text.strip() for item in items
+                     if isinstance(text := item.get(primary) or item.get(fallback), str) and text.strip()),
+                    None,
+                )
+                if preview:
+                    recalls.append(RecentRecall(
+                        turn.request_id, turn.workspace_id, kind, _preview(preview), context_event["created_at"],
+                    ))
+                    break
+        return recalls
+
+    @staticmethod
+    def _context_event(events: list[dict]) -> dict | None:
+        return next((event for event in reversed(events) if event["event_type"] == "context_retrieval"), None)
+
     def get(self, request_id: str) -> TurnDetail | None:
         """Build the full picture of one turn, or ``None`` if
         ``request_id`` matches no stored message (unknown turn — includes
@@ -255,6 +288,7 @@ class TurnReader:
         )
 
         trace_events = self._trace_reader.events_for_request(request_id)
+        context_event = self._context_event(trace_events)
         anchor = self._earliest_start(trace_events)
         trace_steps = [
             TraceStep(
@@ -315,6 +349,7 @@ class TurnReader:
             timeline_total_ms=timeline_total_ms,
             llm_gap_ms=llm_gap_ms,
             user_wait_ms=user_wait_ms,
+            retrieved_context=context_event["payload"] if context_event else None,
         )
 
     def _annotate_candidate_labels(self, payload: dict) -> None:

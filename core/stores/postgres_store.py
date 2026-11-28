@@ -22,7 +22,7 @@ backend has no equivalent of and needs none.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 import psycopg
@@ -1241,3 +1241,12 @@ class PostgresStore:
                 "SELECT COUNT(*) FROM messages WHERE role = 'user' AND request_id IS NOT NULL",
             ).fetchone()
         return row[0] if row else 0
+
+    def count_turns_by_day(self, start: date, end: date) -> dict[date, int]:
+        rows = self._conn.execute(
+            "SELECT (created_at AT TIME ZONE 'UTC')::date, COUNT(*) FROM messages "
+            "WHERE role = 'user' AND request_id IS NOT NULL AND created_at >= %s AND created_at < %s "
+            "GROUP BY 1",
+            (datetime.combine(start, time.min, UTC), datetime.combine(end, time.min, UTC)),
+        ).fetchall()
+        return dict(rows)

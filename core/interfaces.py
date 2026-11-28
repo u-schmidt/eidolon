@@ -7,7 +7,7 @@ The core never imports a specific provider directly.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from core.models import Fact, MemoryItem, MemoryItemBudget
@@ -651,6 +651,10 @@ class StorageProvider(Protocol):
         themselves. Powers the dashboard landing page's turn count."""
         ...
 
+    def count_turns_by_day(self, start: date, end: date) -> dict[date, int]:
+        """Count inspectable turns on UTC days from `start` through the day before `end`."""
+        ...
+
 
 class LLMProvider(Protocol):
     """Abstract LLM backend.
@@ -752,6 +756,12 @@ class TraceReader(Protocol):
         trace data exists for this request (e.g. debug was off, or the
         backing store has never been created) — never raises for that
         reason."""
+        ...
+
+    def events_for_requests(self, request_ids: list[str]) -> dict[str, list[dict]]:
+        """Batch form of ``events_for_request`` — one query for several
+        requests. Maps each ``request_id`` that has events to its events,
+        oldest first; ids without events are absent from the result."""
         ...
 
     def events_of_type_since(self, event_type: str, since: datetime) -> list[dict]:

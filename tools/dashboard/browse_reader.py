@@ -23,7 +23,7 @@ this pages over.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from math import ceil
 
 from core.interfaces import StorageProvider
@@ -168,6 +168,13 @@ class BrowseReader:
             total_clusters=len(self._storage.list_clusters()),
             total_entity_profiles=len(self._storage.list_entity_profiles()),
         )
+
+    def turn_activity(self, today: date) -> list[tuple[date, int]]:
+        """Counts for seven UTC dates ending today, including quiet days."""
+        start = today - timedelta(days=6)
+        counts = self._storage.count_turns_by_day(start, today + timedelta(days=1))
+        dates = [start + timedelta(days=offset) for offset in range(7)]
+        return [(day, counts.get(day, 0)) for day in dates]
 
     def topics(self, page: int, status: str | None = None, workspace_id: str | None = None) -> Page[TopicRow]:
         rows = self._storage.list_topics(status=status, workspace_id=workspace_id)

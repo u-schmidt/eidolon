@@ -52,24 +52,30 @@
     </table>
   {% endif %}
 
-  <h2>Source topics</h2>
+  <h2 id="source-topics-heading">Source topics</h2>
   <p class="muted">Every topic that mentioned {{ detail.entity_name|title }} — where each fact above came from.</p>
   {% if not detail.topics %}
     <p class="muted">No source topics found.</p>
   {% else %}
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Label</th><th>Summary</th></tr>
-      </thead>
-      <tbody>
-        {% for t in detail.topics %}
-        <tr>
-          <td class="muted">#{{ t.id }}</td>
-          <td>{{ t.label or "—" }}</td>
-          <td>{{ t.summary_preview or "—" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll" role="region" aria-labelledby="source-topics-heading" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th class="table-compact">ID</th>
+            <th class="table-label">Label</th>
+            <th class="table-prose">Summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in detail.topics %}
+          <tr>
+            <td class="muted table-compact">#{{ t.id }}</td>
+            <td>{{ t.label or "—" }}</td>
+            <td>{{ t.summary_preview or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% endif %}
 {% endblock %}

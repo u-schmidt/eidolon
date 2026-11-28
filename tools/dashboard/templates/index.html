@@ -1,91 +1,138 @@
 {% extends "base.html" %}
 {% block title %}Eidolon — Overview{% endblock %}
-{% block breadcrumbs %}
-  <div class="breadcrumbs"><span>Dashboard</span></div>
-{% endblock %}
 {% block content %}
   <h1>Overview</h1>
-  <p class="muted">Read-only inspection views over Eidolon's stored turns, topics, and traces.</p>
 
-  {% if counts %}
   <div class="stat-grid">
-    <div class="stat-card">
-      <span class="stat-value">{{ counts.total_turns }}</span>
+    <a href="{{ url_for('dashboard_turns_list') }}" class="stat-card">
       <span class="stat-label">Turns</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-value">{{ counts.total_topics }}</span>
+      <strong class="stat-value">{{ "{:,}".format(counts.total_turns) }}</strong>
+    </a>
+    <a href="{{ url_for('dashboard_topics') }}" class="stat-card">
       <span class="stat-label">Topics</span>
-      <span class="stat-detail">{{ counts.active_topics }} active</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-value">{{ counts.total_facts }}</span>
-      <span class="stat-label">Facts</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-value">{{ counts.total_memory_items }}</span>
+      <strong class="stat-value">{{ "{:,}".format(counts.total_topics) }}</strong>
+      <span class="stat-detail">{{ "{:,}".format(counts.active_topics) }} active</span>
+    </a>
+    <a href="{{ url_for('dashboard_memory_items') }}" class="stat-card">
       <span class="stat-label">Memory Items</span>
-    </div>
-    <div class="stat-card">
-      <span class="stat-value">{{ counts.total_clusters }}</span>
+      <strong class="stat-value">{{ "{:,}".format(counts.total_memory_items) }}</strong>
+    </a>
+    <a href="{{ url_for('dashboard_clusters') }}" class="stat-card">
       <span class="stat-label">Clusters</span>
-    </div>
-    <a href="{{ url_for('dashboard_entity_profiles') }}" class="stat-card" style="text-decoration: none; color: inherit;">
-      <span class="stat-value">{{ counts.total_entity_profiles }}</span>
-      <span class="stat-label">Entity Profiles</span>
-    </a>
-    <a href="{{ url_for('dashboard_prompt_quality') }}" class="stat-card" style="text-decoration: none; color: inherit;">
-      {% if has_quality_debug_data %}
-        <span class="stat-value"{% if fallback_continue_count %} style="color: var(--err);"{% endif %}>{{ fallback_continue_count }}</span>
-        <span class="stat-label">Fallback errors (24h)</span>
-      {% else %}
-        <span class="stat-value muted">—</span>
-        <span class="stat-label">Fallback errors (24h)</span>
-        <span class="stat-detail">enable debug tracing</span>
-      {% endif %}
+      <strong class="stat-value">{{ "{:,}".format(counts.total_clusters) }}</strong>
     </a>
   </div>
-  {% endif %}
 
-  <div class="card card-neutral">
-    <h2 style="margin-top: 0;"><a href="{{ url_for('dashboard_turns_list') }}">Turn Inspector</a></h2>
-    <p>Step-by-step replay of a single turn — topic detection, extraction, retrieval scoring, and
-      whatever it conditionally triggered (fact consolidation, topic close, clustering), joined by
-      <code>request_id</code>.</p>
-    <a href="{{ url_for('dashboard_turns_list') }}">Browse turns &rarr;</a>
-  </div>
+  <div class="overview-grid">
+    <div class="overview-stack">
+      <section class="overview-panel" aria-labelledby="turn-activity-heading">
+        <header class="panel-heading">
+          <h2 id="turn-activity-heading">Turn activity</h2>
+          <span class="muted">Last 7 days · UTC</span>
+        </header>
+        {% set peak = turn_activity | map(attribute=1) | max %}
+        <ol class="turn-activity-chart" aria-label="Stored turns per day">
+          {% for day, count in turn_activity %}
+            <li title="{{ day.isoformat() }}">
+              <span class="turn-activity-value">{{ "{:,}".format(count) }}</span>
+              <span class="turn-activity-track" aria-hidden="true">
+                <span class="turn-activity-bar" style="--bar-height: {{ count / (peak or 1) * 100 }}%"></span>
+              </span>
+              <time datetime="{{ day.isoformat() }}">{{ day.strftime("%a") }}</time>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
 
-  <div class="card card-neutral">
-    <h2 style="margin-top: 0;">Browse stored data</h2>
-    <p>Plain paginated/filterable views over the four core tables — for when you just want to look
-      at a row, not read an aggregate.</p>
-    <p>
-      <a href="{{ url_for('dashboard_topics') }}">Topics</a> &middot;
-      <a href="{{ url_for('dashboard_facts') }}">Facts</a> &middot;
-      <a href="{{ url_for('dashboard_memory_items') }}">Memory Items</a> &middot;
-      <a href="{{ url_for('dashboard_clusters') }}">Clusters</a>
-    </p>
-  </div>
-
-  <h2>Recent activity</h2>
-  {% if not recent_turns %}
-    <p class="muted">No turns found. Run a few turns through Eidolon first.</p>
-  {% else %}
-    <div class="turn-card-grid">
-      {% for t in recent_turns %}
-      <a href="{{ url_for('dashboard_turn_detail', request_id=t.request_id) }}" class="turn-card">
-        <div class="turn-card-header">
-          <span class="turn-card-workspace">{{ t.workspace_id or "—" }}</span>
-          <span class="turn-card-time timeago" title="{{ t.created_at }}">{{ t.created_at }}</span>
-        </div>
-        <div class="turn-card-message">{{ t.preview }}</div>
-        <div class="turn-card-footer">
-          <span class="muted">Topic #{{ t.topic_id if t.topic_id is not none else "—" }}</span>
-          <span class="turn-card-arrow">&rarr;</span>
-        </div>
-      </a>
-      {% endfor %}
+      <section class="overview-panel" aria-labelledby="activity-heading">
+        <header class="panel-heading">
+          <h2 id="activity-heading">Recent turns</h2>
+          <a href="{{ url_for('dashboard_turns_list') }}">View all turns &rarr;</a>
+        </header>
+        {% if not recent_turns %}
+          <p class="muted">No turns found. Run a few turns through Eidolon first.</p>
+        {% else %}
+          <ul class="overview-list">
+            {% for turn in recent_turns %}
+              <li>
+                <a href="{{ url_for('dashboard_turn_detail', request_id=turn.request_id) }}">
+                  <span class="activity-preview">{{ turn.preview }}</span>
+                  <span class="activity-meta">
+                    <span>
+                      {{ turn.workspace_id or "Unknown workspace" }}
+                      {% if turn.topic_id is not none %}&middot; Topic #{{ turn.topic_id }}{% endif %}
+                    </span>
+                    {% if turn.created_at %}
+                      <span class="timeago" title="{{ turn.created_at }}">{{ turn.created_at }}</span>
+                    {% endif %}
+                  </span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
     </div>
-    <p><a href="{{ url_for('dashboard_turns_list') }}">See all turns &rarr;</a></p>
-  {% endif %}
+
+    <div class="overview-side overview-stack">
+      <section class="overview-panel" aria-labelledby="recall-heading">
+        <header class="panel-heading"><h2 id="recall-heading">Recent recalls</h2></header>
+        {% if recent_recalls %}
+          <ul class="overview-list">
+            {% for recall in recent_recalls %}
+              <li>
+                <a href="{{ url_for('dashboard_turn_detail', request_id=recall.request_id) }}#selected-context">
+                  <span class="activity-meta">
+                    <span>{{ recall.kind }}</span>
+                    {% if recall.created_at %}
+                      <span class="timeago" title="{{ recall.created_at }}">{{ recall.created_at }}</span>
+                    {% endif %}
+                  </span>
+                  <span class="activity-preview">{{ recall.preview }}</span>
+                  {% if recall.workspace_id %}<span class="stat-detail">{{ recall.workspace_id }}</span>{% endif %}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">No related topics, clusters, or memory items were recorded in the turns shown here. This view uses debug traces.</p>
+        {% endif %}
+      </section>
+
+      <section class="overview-panel" aria-labelledby="profile-heading">
+        <header class="panel-heading"><h2 id="profile-heading">Memory profiles</h2></header>
+        <ul class="overview-list">
+          <li>
+            <a href="{{ url_for('dashboard_facts') }}" class="overview-metric">
+              <span>Facts</span>
+              <strong>{{ "{:,}".format(counts.total_facts) }}</strong>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard_entity_profiles') }}" class="overview-metric">
+              <span>Entity Profiles</span>
+              <strong>{{ "{:,}".format(counts.total_entity_profiles) }}</strong>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="overview-panel" aria-labelledby="pipeline-heading">
+        <header class="panel-heading"><h2 id="pipeline-heading">Pipeline quality</h2></header>
+        <ul class="overview-list">
+          <li>
+            <a href="{{ url_for('dashboard_prompt_quality') }}" class="overview-metric">
+              <span>Fallback errors (24h)</span>
+              {% if has_quality_debug_data %}
+                <strong{% if fallback_continue_count %} class="metric-error"{% endif %}>{{ "{:,}".format(fallback_continue_count) }}</strong>
+              {% else %}
+                <strong class="muted">&mdash;</strong>
+                <span class="stat-detail">No trace data. To collect it, enable debug tracing.</span>
+              {% endif %}
+            </a>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </div>
 {% endblock %}
