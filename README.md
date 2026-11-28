@@ -373,9 +373,13 @@ It replays the turn's recorded `context_retrieval` event through `core/context_f
 
 ## Dashboard
 
-A small read-only web app (server-rendered Jinja2 + [htmx](https://htmx.org)) mounted on `eidolon-server` under `/dashboard` — per-turn request replay, four paginated/filterable browse views over topics/facts/memory items/clusters, and five aggregate reports (performance/reliability, retrieval quality & weighting, prompt/pipeline quality, topic lifecycle, cluster dynamics). Each degrades gracefully between an always-on tier (real production data) and a richer debug-gated tier (full [Debug Tracing](#debug-tracing) payloads) rather than requiring `debug.enabled` outright.
+The read-only dashboard is served by `eidolon-server` at `/dashboard` using server-rendered Jinja2 and [htmx](https://htmx.org). It includes per-turn inspection, five reports, and browse views for topics, facts, memory items, clusters, and entity profiles.
 
-The overview charts stored turns over the past seven UTC dates. With debug tracing, it also shows recent recalls and links to the selected context alongside the conversation in the Turn Inspector.
+The overview charts stored turns over the past seven UTC dates. [Debug tracing](#debug-tracing) adds recent recalls and links to the selected context alongside the conversation in the Turn Inspector.
+
+In this English replay of the [Bike Saga demo](tools/eval/scripts/bike_saga_clustering.de.yaml), the user reports buying a bike near Hamburg's fish market. The Turn Inspector shows the context Eidolon selected for that turn, including the user's earlier plan to visit local shops after running into sizing issues online.
+
+![Eidolon Turn Inspector showing the bike purchase conversation next to the recalled bicycle purchase cluster](assets/screenshots/dashboard-bike-saga.png)
 
 ```bash
 EIDOLON_DASHBOARD_PASSWORD=... uv run python tools/serve.py --config eidolon.yaml
