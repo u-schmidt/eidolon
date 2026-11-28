@@ -78,6 +78,18 @@
     tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
     tbody tr:nth-child(even) { background: color-mix(in srgb, var(--border) 30%, transparent); }
     tbody tr:nth-child(even):hover { background: color-mix(in srgb, var(--accent) 4%, var(--card)); }
+    .table-scroll { overflow-x: auto; }
+    .table-scroll:focus-visible { outline-offset: -2px; }
+    .table-scroll > table { display: table; overflow-wrap: anywhere; }
+    .table-scroll th { overflow-wrap: normal; }
+    .table-prose { width: 100%; min-width: 15rem; }
+    .table-key { min-width: 9rem; }
+    .table-label { min-width: 10rem; }
+    .table-workspace { min-width: 8rem; }
+    .table-category { min-width: 6rem; }
+    .table-peer { min-width: 6rem; }
+    .table-attribution { min-width: 8rem; }
+    .table-compact { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 8px;
       padding: 0.9rem 1rem; margin-bottom: 0.75rem;

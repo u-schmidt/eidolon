@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination with context %}
+{% from "_macros.html" import pagination, table_timestamp with context %}
 {% block title %}Eidolon — Facts{% endblock %}
 {% block breadcrumbs %}
   <div class="breadcrumbs">
@@ -29,24 +29,34 @@
   {% if not page.items %}
     <p class="muted">No facts found{% if category or workspace_id %} matching this filter{% endif %}.</p>
   {% else %}
-    <table>
-      <thead>
-        <tr><th>Workspace</th><th>Category</th><th>Key</th><th>Value</th><th>Importance</th><th>Source</th><th>Created</th></tr>
-      </thead>
-      <tbody>
-        {% for f in page.items %}
-        <tr>
-          <td class="muted">{{ f.workspace_id }}</td>
-          <td>{{ f.category }}</td>
-          <td>{{ f.key }}</td>
-          <td>{{ f.value }}</td>
-          <td class="muted">{{ f.importance }}</td>
-          <td class="muted">{{ f.source }}</td>
-          <td><span class="timeago" title="{{ f.created_at }}">{{ f.created_at }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll" role="region" aria-label="Stored facts" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th class="table-workspace">Workspace</th>
+            <th class="table-category">Category</th>
+            <th class="table-key">Key</th>
+            <th class="table-prose">Value</th>
+            <th class="table-compact">Importance</th>
+            <th class="table-peer">Source</th>
+            <th class="table-compact">Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in page.items %}
+          <tr>
+            <td class="muted">{{ f.workspace_id }}</td>
+            <td>{{ f.category }}</td>
+            <td>{{ f.key }}</td>
+            <td>{{ f.value }}</td>
+            <td class="muted table-compact">{{ f.importance }}</td>
+            <td class="muted">{{ f.source }}</td>
+            <td class="table-compact">{{ table_timestamp(f.created_at) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {{ pagination('dashboard_facts', page, {'category': category, 'workspace_id': workspace_id, 'sort': sort}) }}
   {% endif %}
   </div>
