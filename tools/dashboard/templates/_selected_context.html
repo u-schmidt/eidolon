@@ -1,0 +1,46 @@
+{% macro context_group(label, entries, title_key, body_key, expanded=false, cluster_links=false) %}
+  {% if entries %}
+    <details class="context-group"{% if expanded %} open{% endif %}>
+      <summary>{{ label }} <span class="muted">({{ entries | length }})</span></summary>
+      <ul>
+        {% for entry in entries %}
+          <li class="context-entry">
+            {% if cluster_links and entry.id %}
+              <a href="{{ url_for('dashboard_cluster_detail', cluster_id=entry.id) }}">{{ entry.get(title_key) or "Cluster #" ~ entry.id }}</a>
+            {% elif entry.get(title_key) %}
+              <strong>{{ entry.get(title_key) }}</strong>
+            {% endif %}
+            {% set timestamp = entry.get('timestamp') or entry.get('created_at') %}
+            {% if entry.get('item_type') or entry.get('entity_name') or timestamp %}
+              <div class="context-meta">
+                {{ entry.get('item_type') or entry.get('entity_name') or '' }}
+                {% if timestamp %}
+                  {% if entry.get('item_type') or entry.get('entity_name') %} · {% endif %}
+                  <time datetime="{{ (timestamp|string)[:10] }}">{{ (timestamp|string)[:10] }}</time>
+                {% endif %}
+              </div>
+            {% endif %}
+            {% if entry.get(body_key) %}<p class="turn-text">{{ entry.get(body_key) }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+{% endmacro %}
+
+<section class="overview-panel" id="selected-context" aria-labelledby="selected-context-heading">
+  <header class="panel-heading"><h2 id="selected-context-heading">Selected context</h2></header>
+  {% set context = detail.retrieved_context %}
+  {% if context is none %}
+    <p class="muted">No context retrieval trace for this turn. Selected context is available for turns recorded with debug tracing.</p>
+  {% elif context.cluster_summaries or context.related_topics or context.memory_items or context.recent_topics or context.facts or context.entity_facts %}
+    {{ context_group("Clusters", context.cluster_summaries, "label", "summary", expanded=true, cluster_links=true) }}
+    {{ context_group("Related topics", context.related_topics, "label", "summary", expanded=not context.cluster_summaries) }}
+    {{ context_group("Memory items", context.memory_items, "", "content", expanded=not (context.cluster_summaries or context.related_topics)) }}
+    {{ context_group("Recent topics", context.recent_topics, "label", "summary") }}
+    {{ context_group("Facts", context.facts, "key", "value", expanded=not (context.cluster_summaries or context.related_topics or context.memory_items)) }}
+    {{ context_group("Entity facts", context.entity_facts, "key", "value") }}
+  {% else %}
+    <p class="muted">The retrieval trace contains no topics, clusters, memory items, or facts.</p>
+  {% endif %}
+</section>

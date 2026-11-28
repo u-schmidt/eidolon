@@ -117,11 +117,51 @@ class TestLanding:
         assert response.status_code == 200
         assert "hello there" in response.text
         assert "req1" in response.text
+        assert "Turn activity" in response.text
+        assert response.text.count('class="turn-activity-value"') == 7
 
     def test_empty_state_when_no_turns(self, client: TestClient):
         response = client.get("/")
         assert response.status_code == 200
         assert "No turns found" in response.text
+        assert "This view uses debug traces" in response.text
+
+    def test_recent_recall_links_to_selected_context_for_its_turn(self, storage: MockStorage):
+        storage.store_message(1, "user", "Which bike did I like?", "bike-saga", request_id="req1")
+        storage.store_message(2, "user", "What about coffee?", "daily-notes", request_id="req2")
+        trace = _FakeTraceReader({
+            "req1": [{
+                "event_type": "context_retrieval",
+                "payload": {
+                    "related_topics": [{
+                        "id": 42, "label": "Road-bike test rides", "summary": "Preferred the endurance bike.",
+                        "timestamp": "2026-10-01T10:00:00+00:00",
+                    }],
+                    "memory_items": [{"content": "Budget was €2,000.", "item_type": "fact"}],
+                },
+                "duration_ms": 20, "session_id": None, "created_at": "2026-11-20T11:00:00+00:00",
+            }],
+            "req2": [{
+                "event_type": "context_retrieval",
+                "payload": {"facts": [{"key": "coffee", "value": "Ethiopia"}]},
+                "duration_ms": 20, "session_id": None, "created_at": "2026-11-20T11:10:00+00:00",
+            }],
+        })
+        client = TestClient(_wrap(TurnReader(storage, _FakeMetricsReader(), trace), storage))
+
+        overview = client.get("/")
+        assert overview.status_code == 200
+        assert "/turns/req1#selected-context" in overview.text
+        assert "/turns/req2#selected-context" not in overview.text
+        assert "Road-bike test rides" in overview.text
+
+        turn = client.get("/turns/req1")
+        assert turn.status_code == 200
+        context = turn.text.split('id="selected-context"', 1)[1].split("</section>", 1)[0]
+        assert "Preferred the endurance bike." in context
+        assert "Budget was €2,000." in context
+        assert '<time datetime="2026-10-01">2026-10-01</time>' in context
+        assert "Raw trace" in turn.text
 
     def test_nav_links_present(self, client: TestClient):
         response = client.get("/")

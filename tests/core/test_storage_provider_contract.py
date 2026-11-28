@@ -15,7 +15,7 @@ mechanics).
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -1122,6 +1122,20 @@ class TestCountRecentTurns:
             store.store_message(turn_id=i, role="user", content=f"msg {i}", workspace_id="user", request_id=f"req{i}")
 
         assert store.count_recent_turns() == len(store.get_recent_turns(100))
+
+    def test_daily_counts_include_only_inspectable_turns_in_range(self, store: StorageProvider):
+        store.store_message(1, "user", "tracked", "user", request_id="req1")
+        store.store_message(1, "ai", "reply", "user", request_id="req1")
+        store.store_message(2, "user", "untracked", "user")
+        row = store.get_recent_turns(1)[0]
+        timestamp = row["created_at"]
+        if isinstance(timestamp, str):
+            timestamp = datetime.fromisoformat(timestamp)
+        day = timestamp.astimezone(UTC).date() if timestamp.tzinfo else timestamp.date()
+        following_day = day + timedelta(days=1)
+
+        assert store.count_turns_by_day(day, following_day) == {day: 1}
+        assert store.count_turns_by_day(day - timedelta(days=1), day) == {}
 
 
 class TestMemoryItems:

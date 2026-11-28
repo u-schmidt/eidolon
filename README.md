@@ -375,6 +375,8 @@ It replays the turn's recorded `context_retrieval` event through `core/context_f
 
 A small read-only web app (server-rendered Jinja2 + [htmx](https://htmx.org)) mounted on `eidolon-server` under `/dashboard` — per-turn request replay, four paginated/filterable browse views over topics/facts/memory items/clusters, and five aggregate reports (performance/reliability, retrieval quality & weighting, prompt/pipeline quality, topic lifecycle, cluster dynamics). Each degrades gracefully between an always-on tier (real production data) and a richer debug-gated tier (full [Debug Tracing](#debug-tracing) payloads) rather than requiring `debug.enabled` outright.
 
+The overview charts stored turns over the past seven UTC dates. With debug tracing, it also shows recent recalls and links to the selected context alongside the conversation in the Turn Inspector.
+
 ```bash
 EIDOLON_DASHBOARD_PASSWORD=... uv run python tools/serve.py --config eidolon.yaml
 ```

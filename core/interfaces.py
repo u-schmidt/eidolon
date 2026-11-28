@@ -7,7 +7,7 @@ The core never imports a specific provider directly.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from core.models import Fact, MemoryItem, MemoryItemBudget
@@ -649,6 +649,10 @@ class StorageProvider(Protocol):
         same criteria (``role='user'`` messages with a ``request_id``,
         optionally scoped to one workspace) — without paging through the rows
         themselves. Powers the dashboard landing page's turn count."""
+        ...
+
+    def count_turns_by_day(self, start: date, end: date) -> dict[date, int]:
+        """Count inspectable turns on UTC days from `start` through the day before `end`."""
         ...
 
 
