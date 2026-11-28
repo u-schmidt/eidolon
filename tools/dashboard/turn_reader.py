@@ -231,9 +231,9 @@ class TurnReader:
     def recent_recalls(self, turns: list[TurnListItem]) -> list[RecentRecall]:
         """Show one associative result from each supplied turn that recorded one."""
         recalls: list[RecentRecall] = []
+        events_by_request = self._trace_reader.events_for_requests([turn.request_id for turn in turns])
         for turn in turns:
-            events = self._trace_reader.events_for_request(turn.request_id)
-            context_event = self._context_event(events)
+            context_event = self._context_event(events_by_request.get(turn.request_id, []))
             if context_event is None:
                 continue
             payload = context_event["payload"]

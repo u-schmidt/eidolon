@@ -56,6 +56,27 @@ class TestSqliteTraceReader:
         events = reader.events_for_request("req1")
         assert [e["event_type"] for e in events] == ["topic_detection", "extraction"]
 
+    def test_events_for_requests_groups_by_request_oldest_first(self, trace_db_path: str):
+        tracer = SqliteTracer(trace_db_path)
+        tracer.connect()
+        tracer.record("topic_detection", {"n": 1}, request_id="req1")
+        tracer.record("topic_detection", {"n": 2}, request_id="req2")
+        tracer.record("extraction", {"n": 3}, request_id="req1")
+        tracer.record("extraction", {"n": 4}, request_id="other")
+        tracer.close()
+
+        reader = SqliteTraceReader(trace_db_path)
+        reader.connect()
+        grouped = reader.events_for_requests(["req1", "req2", "missing"])
+        assert set(grouped) == {"req1", "req2"}
+        assert [e["payload"] for e in grouped["req1"]] == [{"n": 1}, {"n": 3}]
+        assert [e["event_type"] for e in grouped["req2"]] == ["topic_detection"]
+        assert reader.events_for_requests([]) == {}
+        reader.close()
+
+    def test_events_for_requests_before_connect_returns_empty(self, trace_db_path: str):
+        assert SqliteTraceReader(trace_db_path).events_for_requests(["req1"]) == {}
+
     def test_connect_on_missing_file_leaves_reader_empty_not_raising(self, trace_db_path: str):
         # trace_db_path's parent dir exists but the file was never created
         # (debug.enabled was never turned on for this deployment).

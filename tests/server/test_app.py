@@ -90,6 +90,9 @@ class _FakeTraceReader:
     def events_for_request(self, request_id: str) -> list[dict]:
         return []
 
+    def events_for_requests(self, request_ids: list[str]) -> dict[str, list[dict]]:
+        return {}
+
     def events_of_type_since(self, event_type: str, since) -> list[dict]:
         return []
 

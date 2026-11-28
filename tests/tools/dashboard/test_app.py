@@ -69,6 +69,9 @@ class _FakeTraceReader:
     def events_for_request(self, request_id: str) -> list[dict]:
         return self._events.get(request_id, [])
 
+    def events_for_requests(self, request_ids: list[str]) -> dict[str, list[dict]]:
+        return {rid: self._events[rid] for rid in request_ids if rid in self._events}
+
     def events_of_type_since(self, event_type: str, since) -> list[dict]:
         return []
 

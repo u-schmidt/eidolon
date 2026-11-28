@@ -74,6 +74,20 @@ class TestPostgresTraceReader:
     def test_no_events_for_unknown_request(self, reader: PostgresTraceReader):
         assert reader.events_for_request("nope") == []
 
+    def test_events_for_requests_groups_by_request_oldest_first(
+        self, tracer: PostgresTracer, reader: PostgresTraceReader,
+    ):
+        tracer.record("topic_detection", {"n": 1}, request_id="req1")
+        tracer.record("topic_detection", {"n": 2}, request_id="req2")
+        tracer.record("extraction", {"n": 3}, request_id="req1")
+        tracer.record("extraction", {"n": 4}, request_id="other")
+
+        grouped = reader.events_for_requests(["req1", "req2", "missing"])
+        assert set(grouped) == {"req1", "req2"}
+        assert [e["payload"] for e in grouped["req1"]] == [{"n": 1}, {"n": 3}]
+        assert [e["event_type"] for e in grouped["req2"]] == ["topic_detection"]
+        assert reader.events_for_requests([]) == {}
+
     def test_connect_creates_trace_events_even_if_no_tracer_ever_ran(self, postgres_container):
         # A reader may be the very first thing to touch trace_events in
         # a deployment that's never turned debug.enabled on — connect()

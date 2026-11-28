@@ -758,6 +758,12 @@ class TraceReader(Protocol):
         reason."""
         ...
 
+    def events_for_requests(self, request_ids: list[str]) -> dict[str, list[dict]]:
+        """Batch form of ``events_for_request`` — one query for several
+        requests. Maps each ``request_id`` that has events to its events,
+        oldest first; ids without events are absent from the result."""
+        ...
+
     def events_of_type_since(self, event_type: str, since: datetime) -> list[dict]:
         """Return every trace event of ``event_type`` with ``created_at
         >= since``, oldest first. Bulk/time-windowed counterpart to

@@ -55,6 +55,9 @@ class FakeTraceReader:
     def events_for_request(self, request_id: str) -> list[dict]:
         return self.events.get(request_id, [])
 
+    def events_for_requests(self, request_ids: list[str]) -> dict[str, list[dict]]:
+        return {rid: self.events[rid] for rid in request_ids if rid in self.events}
+
 
 def _build_turn_reader() -> tuple[TurnReader, MockStorage, FakeMetricsReader, FakeTraceReader]:
     storage = MockStorage()

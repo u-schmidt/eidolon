@@ -10,12 +10,26 @@
   <script>
     var relativeTime = new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: 'auto', style: 'short' });
 
+    // Stored timestamps come in as "YYYY-MM-DD HH:MM:SS[.ffffff][+HH:MM]".
+    // Zone-less ones (SQLite's CURRENT_TIMESTAMP) are UTC, but new Date()
+    // would read them as local time, so normalize to strict ISO-8601 first.
+    var timestampPattern = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$/;
+    function parseTimestamp(text) {
+      var match = timestampPattern.exec(text.trim());
+      if (!match) return new Date(text);
+      var fraction = match[3] ? '.' + (match[3] + '00').slice(0, 3) : '';
+      var zone = match[4] || 'Z';
+      if (/^[+-]\d{4}$/.test(zone)) zone = zone.slice(0, 3) + ':' + zone.slice(3);
+      return new Date(match[1] + 'T' + match[2] + fraction + zone);
+    }
+
     function applyTimeago() {
       document.querySelectorAll('.timeago').forEach(function (el) {
         var ts = el.getAttribute('title') || el.textContent;
-        var date = new Date(ts);
+        var date = parseTimestamp(ts);
         if (isNaN(date.getTime())) return;
-        var diff = Date.now() - date.getTime();
+        // Clamp small clock skew between server and browser to "now".
+        var diff = Math.max(0, Date.now() - date.getTime());
         if (diff < 60000) el.textContent = relativeTime.format(0, 'second');
         else if (diff < 3600000) el.textContent = relativeTime.format(-Math.floor(diff / 60000), 'minute');
         else if (diff < 86400000) el.textContent = relativeTime.format(-Math.floor(diff / 3600000), 'hour');
